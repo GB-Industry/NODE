@@ -28,9 +28,9 @@ export function localizeAppointment(a: Appointment, lang: Lang): Appointment {
   };
 }
 
-/** 만원 단위 금액. 영어는 원 단위 숫자로 푼다. */
+/** 만원 단위 금액. 영어는 달러로, 실제 환율 대신 1달러 = 1,000원(1만원 = 10달러)으로 고정한다. */
 export function formatMoney(manwon: number, lang: Lang) {
-  return lang === "en" ? `₩${(manwon * 10000).toLocaleString("en-US")}` : formatManwon(manwon);
+  return lang === "en" ? `$${(manwon * 10).toLocaleString("en-US")}` : formatManwon(manwon);
 }
 
 export function formatDate(d: Date, lang: Lang) {

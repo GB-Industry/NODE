@@ -10,16 +10,16 @@ export const DATA_EN: Record<string, string> = {
   "황색 등급": "Yellow Tier",
   "적색 등급": "Red Tier",
 
-  // 직급
-  "9급 서기보": "Grade 9 Junior Clerk",
-  "8급 서기": "Grade 8 Clerk",
-  "7급 주사보": "Grade 7 Senior Clerk",
-  "6급 주사": "Grade 6 Supervisor",
+  // 직급. 영어권은 숫자가 클수록 높은 직급이라 9급은 Grade 1, 1급은 Grade 9로 뒤집는다.
+  "9급 서기보": "Grade 1 Junior Clerk",
+  "8급 서기": "Grade 2 Clerk",
+  "7급 주사보": "Grade 3 Senior Clerk",
+  "6급 주사": "Grade 4 Supervisor",
   "5급 사무관": "Grade 5 Deputy Director",
-  "4급 서기관": "Grade 4 Director",
-  "3급 부이사관": "Grade 3 Senior Director",
-  "2급 이사관": "Grade 2 Deputy Director-General",
-  "1급 관리관": "Grade 1 Director-General",
+  "4급 서기관": "Grade 6 Director",
+  "3급 부이사관": "Grade 7 Senior Director",
+  "2급 이사관": "Grade 8 Deputy Director-General",
+  "1급 관리관": "Grade 9 Director-General",
   "차장 (차관급)": "Deputy Head (Vice Minister rank)",
   "기관장 (장관급)": "Head of Agency (Minister rank)",
 
