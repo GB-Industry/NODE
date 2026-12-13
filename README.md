@@ -6,6 +6,8 @@
 ## 구성
 
 - `src/lib/node-data.ts`: 기관·등급·직급·특수보직 목록과 확률
+- `src/lib/node-data-en.ts`: 위 목록의 영어 번역 (없는 항목은 한국어로 표시)
+- `src/lib/i18n.ts`: 한국어·영어 화면 문구
 - `src/lib/draw.ts`: 시드 기반 뽑기 (공유 링크로 같은 결과 재현)
 - `src/components/`: 화면, 로고 배너, 기관 관인, 픽셀 아이콘
 

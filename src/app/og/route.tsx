@@ -1,6 +1,7 @@
 import { ImageResponse } from "next/og";
 import { iconPath } from "@/components/AgencySeal";
-import { appointmentFromCode, formatManwon, isValidCode } from "@/lib/draw";
+import { appointmentFromCode, isValidCode } from "@/lib/draw";
+import { formatDate, formatMoney, isLang, localizeAppointment, TEXT, type Lang } from "@/lib/i18n";
 import { SEAL_ICONS } from "@/lib/seal-icons";
 
 // 공유 링크 미리보기 이미지(1200×630): 그 사람의 발령 통지서를 그대로 그린다.
@@ -18,31 +19,34 @@ async function loadFont(text: string) {
   return (await fetch(url)).arrayBuffer();
 }
 
-function dateLabel(d: string | null) {
+function dateLabel(d: string | null, lang: Lang) {
   if (!d || !/^\d{8}$/.test(d)) return "";
-  return `${d.slice(0, 4)}. ${Number(d.slice(4, 6))}. ${Number(d.slice(6, 8))}.`;
+  return formatDate(new Date(Number(d.slice(0, 4)), Number(d.slice(4, 6)) - 1, Number(d.slice(6, 8))), lang);
 }
 
 export async function GET(req: Request) {
   const { searchParams } = new URL(req.url);
   const r = searchParams.get("r");
-  const date = dateLabel(searchParams.get("d"));
+  const rawLang = searchParams.get("lang");
+  const lang: Lang = isLang(rawLang) ? rawLang : "ko";
+  const t = TEXT[lang];
+  const date = dateLabel(searchParams.get("d"), lang);
 
-  const a = isValidCode(r) ? appointmentFromCode(r) : null;
-  const title = a ? a.agency : "오늘 당신은 어느 기관으로 발령될까요?";
+  const a = isValidCode(r) ? localizeAppointment(appointmentFromCode(r), lang) : null;
+  const title = a ? a.agency : t.ogTitle;
   const rank = a ? (a.specialPost ?? a.rank) : "";
   const lines = {
-    head: "인사발령 통지서",
+    head: t.notice,
     tier: a?.tier.label ?? "",
     title,
-    dept: a?.department ?? "미래 국가기관 무작위 인사발령",
+    dept: a?.department ?? t.ogDept,
     rank,
-    salary: a ? `연봉 ${formatManwon(a.salary)}` : "",
-    special: a?.specialPost ? "특수보직 임용" : "",
-    date: date ? `발령일자 ${date}` : "",
+    salary: a ? `${t.salary} ${formatMoney(a.salary, lang)}` : "",
+    special: a?.specialPost ? t.ogSpecial : "",
+    date: date ? `${t.issuedOn} ${date}` : "",
     foot: "NODE. National Organization for Development & Employment",
     en: a ? `· ${a.agencyEn} ·` : "",
-    titlebar: "NODE 국가개발고용기구 - 발령 민원실",
+    titlebar: t.windowTitle,
   };
   const text = Array.from(new Set(Object.values(lines).join(""))).join("");
 
@@ -97,10 +101,10 @@ export async function GET(req: Request) {
             </div>
             <div style={{ flex: 1, display: "flex", padding: "26px 36px 20px" }}>
               <div style={{ flex: 1, display: "flex", flexDirection: "column", justifyContent: "center" }}>
-                <div style={{ display: "flex", fontSize: a ? 70 : 54, lineHeight: 1.1, color: "#000080" }}>{lines.title}</div>
+                <div style={{ display: "flex", fontSize: a ? (lang === "en" ? 58 : 70) : 54, lineHeight: 1.1, color: "#000080" }}>{lines.title}</div>
                 <div style={{ display: "flex", marginTop: 16, fontSize: 34, color: "#000000" }}>{lines.dept}</div>
                 {rank && (
-                  <div style={{ display: "flex", alignItems: "center", marginTop: 14, fontSize: 46 }}>
+                  <div style={{ display: "flex", alignItems: "center", marginTop: 14, fontSize: lang === "en" ? 38 : 46 }}>
                     <span
                       style={
                         a?.specialPost

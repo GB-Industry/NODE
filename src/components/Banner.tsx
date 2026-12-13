@@ -10,7 +10,7 @@ function NodeMark() {
   );
 }
 
-export function Banner() {
+export function Banner({ sub }: { sub: string }) {
   return (
     <header className="banner">
       <NodeMark />
@@ -22,7 +22,7 @@ export function Banner() {
         <p className="banner-line" lang="en">
           <b>N</b>ational <b>O</b>rganization for <b>D</b>evelopment &amp; <b>E</b>mployment
         </p>
-        <p className="banner-sub">국가개발고용기구 · 국가 고용 발전과 인재 개발을 총괄하는 기구</p>
+        <p className="banner-sub">{sub}</p>
       </div>
     </header>
   );

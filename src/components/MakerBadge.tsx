@@ -1,10 +1,10 @@
 // 제작사 GB INDUSTRIES 배지. 옛 홈페이지 맨 아래에 붙던 작은 단추 모양 배너.
 // 로고는 손그림 원본의 한붓 선을 그대로 따라 그린 것이라 모양을 바꾸지 않는다.
 
-export default function MakerBadge() {
+export default function MakerBadge({ label }: { label: string }) {
   return (
     <p className="maker">
-      <span className="maker-label">제작</span>
+      <span className="maker-label">{label}</span>
       <span className="maker-badge">
         <svg className="maker-mark" width="20" height="32" viewBox="205 105 305 490" aria-hidden>
           <path

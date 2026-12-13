@@ -3,10 +3,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { toPng } from "html-to-image";
 import { track } from "@/lib/analytics";
-import { appointmentFromCode, formatManwon, newCode, type Appointment } from "@/lib/draw";
+import { appointmentFromCode, newCode, type Appointment } from "@/lib/draw";
+import { formatDate, formatMoney, isLang, localizeAppointment, TEXT, tr, type Lang } from "@/lib/i18n";
 import { AGENCIES, DAILY_LIMIT, SPECIAL_POST_CHANCE, TIERS } from "@/lib/node-data";
 import AgencySeal from "./AgencySeal";
 import { Banner } from "./Banner";
+import LangSwitch from "./LangSwitch";
 import MakerBadge from "./MakerBadge";
 import {
   IconBullet,
@@ -70,14 +72,11 @@ function loadKakao(): Promise<KakaoSdk> {
 }
 
 const STORAGE_KEY = "node.minwon.v1";
+const LANG_KEY = "node.lang";
 const ROW_COUNT = 8; // 발령 통지 표에서 차례로 수신되는 줄 수
 
 function todayKey(d = new Date()) {
   return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`;
-}
-
-function formatDate(d: Date) {
-  return `${d.getFullYear()}. ${d.getMonth() + 1}. ${d.getDate()}.`;
 }
 
 /** 공유 링크의 발령일자(d=YYYYMMDD). 결과와 함께 날짜도 고정된다. */
@@ -152,17 +151,28 @@ function untilMidnight(now: Date) {
   return `${hh}:${mm}:${ss}`;
 }
 
-export default function MinwonApp({ sharedCode, sharedDate }: { sharedCode: string | null; sharedDate: string | null }) {
+export default function MinwonApp({
+  sharedCode,
+  sharedDate,
+  initialLang,
+}: {
+  sharedCode: string | null;
+  sharedDate: string | null;
+  initialLang: Lang;
+}) {
+  const [lang, setLang] = useState<Lang>(initialLang);
+  const t = TEXT[lang];
   const [phase, setPhase] = useState<Phase>(sharedCode ? "done" : "idle");
-  const [appointment, setAppointment] = useState<Appointment | null>(() =>
+  const [drawn, setDrawn] = useState<Appointment | null>(() =>
     sharedCode ? appointmentFromCode(sharedCode) : null,
   );
+  const appointment = useMemo(() => drawn && localizeAppointment(drawn, lang), [drawn, lang]);
   const [isShared, setIsShared] = useState(Boolean(sharedCode));
   const [rows, setRows] = useState(sharedCode ? ROW_COUNT : 0);
   const [progress, setProgress] = useState(0);
   const [stored, setStored] = useState<Stored>({ date: "", used: 0, lastCode: null });
   const [ready, setReady] = useState(false);
-  const [status, setStatus] = useState("완료");
+  const [status, setStatus] = useState(t.done);
   const [now, setNow] = useState<Date | null>(null);
   const [origin, setOrigin] = useState("");
   const [popupOpen, setPopupOpen] = useState(false);
@@ -192,7 +202,7 @@ export default function MinwonApp({ sharedCode, sharedDate }: { sharedCode: stri
     setNow(new Date());
     if (sharedCode) track("view_shared", { tier: appointmentFromCode(sharedCode).tier.id });
     if (!sharedCode && s.lastCode) {
-      setAppointment(appointmentFromCode(s.lastCode));
+      setDrawn(appointmentFromCode(s.lastCode));
       setIssuedOn(parseDateParam(s.lastDate));
       setRows(ROW_COUNT);
       setStamped(true);
@@ -202,6 +212,38 @@ export default function MinwonApp({ sharedCode, sharedDate }: { sharedCode: stri
     const id = window.setInterval(() => setNow(new Date()), 1000);
     return () => window.clearInterval(id);
   }, [sharedCode]);
+
+  // 영어 주소(/en)로 들어온 게 아니면 지난번에 고른 언어로 연다.
+  useEffect(() => {
+    if (window.location.pathname === "/en") return;
+    try {
+      const saved = localStorage.getItem(LANG_KEY);
+      if (!isLang(saved)) return;
+      setLang(saved);
+      setStatus(TEXT[saved].done);
+    } catch {
+      // 저장소를 쓸 수 없으면 기본 언어로 둔다.
+    }
+  }, []);
+
+  useEffect(() => {
+    document.documentElement.lang = lang;
+  }, [lang]);
+
+  const changeLang = (next: Lang) => {
+    if (next === lang) return;
+    setLang(next);
+    setStatus(TEXT[next].done);
+    try {
+      localStorage.setItem(LANG_KEY, next);
+    } catch {
+      // 무시
+    }
+    const url = new URL(window.location.href);
+    window.history.replaceState(null, "", (next === "en" ? "/en" : "/") + url.search + url.hash);
+    document.title = isShared && drawn ? TEXT[next].resultTitle(localizeAppointment(drawn, next)) : TEXT[next].siteTitle;
+    track("change_language", { lang: next });
+  };
 
   // 자정이 지나면 횟수를 되돌린다.
   useEffect(() => {
@@ -222,9 +264,10 @@ export default function MinwonApp({ sharedCode, sharedDate }: { sharedCode: stri
   const busy = phase === "connecting" || phase === "receiving";
   const exhausted = ready && remaining === 0;
 
+  const homePath = lang === "en" ? "/en" : "/";
   const shareUrl = appointment
-    ? `${origin}/?r=${appointment.code}${issuedOn ? `&d=${dateParam(issuedOn)}` : ""}`
-    : `${origin}/`;
+    ? `${origin}${homePath}?r=${appointment.code}${issuedOn ? `&d=${dateParam(issuedOn)}` : ""}`
+    : `${origin}${homePath}`;
 
   const apply = useCallback(() => {
     if (busy || remaining === 0) return;
@@ -237,7 +280,7 @@ export default function MinwonApp({ sharedCode, sharedDate }: { sharedCode: stri
     const used = { date: todayKey(), used: stored.used + 1, lastCode: code, lastDate: dateParam(today) };
     setStored(used);
     writeStored(used);
-    window.history.replaceState(null, "", "/");
+    window.history.replaceState(null, "", homePath);
     track("appoint", {
       tier: next.tier.id,
       agency: next.agency,
@@ -245,6 +288,7 @@ export default function MinwonApp({ sharedCode, sharedDate }: { sharedCode: stri
       special_post: Boolean(next.specialPost),
       draw_count: used.used,
       from_shared: isShared,
+      lang,
     });
 
     const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -261,13 +305,13 @@ export default function MinwonApp({ sharedCode, sharedDate }: { sharedCode: stri
 
     setIsShared(false);
     setLive(true);
-    setAppointment(next);
+    setDrawn(next);
     setIssuedOn(today);
     setRows(0);
     setStamped(false);
     setProgress(0);
     setPhase("connecting");
-    setStatus("node.local 민원 서버에 연결하는 중...");
+    setStatus(t.connecting);
 
     const at = (ms: number, fn: () => void) => timers.current.push(window.setTimeout(fn, ms));
 
@@ -280,7 +324,7 @@ export default function MinwonApp({ sharedCode, sharedDate }: { sharedCode: stri
         follow(rowRefs.current[i - 1]);
         const pct = Math.round((i / ROW_COUNT) * 100);
         setProgress(pct);
-        setStatus(`발령 통지 문서 수신 중... (${pct}%)`);
+        setStatus(t.receiving(pct));
       });
     }
     const end = connectMs + rowMs * ROW_COUNT + (reduced ? 0 : 260);
@@ -290,16 +334,16 @@ export default function MinwonApp({ sharedCode, sharedDate }: { sharedCode: stri
       follow(sealRef.current?.closest("td"));
       setStatus(
         topShare(next.tier.id) <= 10
-          ? `${next.tier.label} 기관 발령! 상위 ${topShare(next.tier.id)}%에 해당하는 발령입니다.`
-          : "완료",
+          ? t.rareResult(tr(next.tier.label, lang), topShare(next.tier.id))
+          : t.done,
       );
       if (next.specialPost) setPopupOpen(true);
     });
-  }, [busy, remaining, stored.used, isShared]);
+  }, [busy, remaining, stored.used, isShared, homePath, lang, t]);
 
   const saveImage = useCallback(async () => {
     if (!noticeRef.current || !appointment) return;
-    setStatus("이미지로 저장하는 중...");
+    setStatus(t.saving);
     try {
       const dataUrl = await renderNotice(noticeRef.current);
       track("share", { method: "save_image", content_type: "appointment", item_id: appointment.code });
@@ -309,25 +353,23 @@ export default function MinwonApp({ sharedCode, sharedDate }: { sharedCode: stri
         setSavedImage(dataUrl);
         setInApp(inAppBrowser());
         const blob = await (await fetch(dataUrl)).blob();
-        const file = new File([blob], `NODE_발령통지_${appointment.code}.png`, { type: "image/png" });
+        const file = new File([blob], t.fileName(appointment.code), { type: "image/png" });
         setSavedFile(navigator.canShare?.({ files: [file] }) ? file : null);
-        setStatus("이미지를 길게 눌러 저장해 주세요.");
+        setStatus(t.holdToSave);
         return;
       }
       const a = document.createElement("a");
       a.href = dataUrl;
-      a.download = `NODE_발령통지_${appointment.code}.png`;
+      a.download = t.fileName(appointment.code);
       a.click();
-      setStatus("발령 통지서를 이미지로 저장했습니다.");
+      setStatus(t.saved);
     } catch {
-      setStatus("이미지를 만들지 못했습니다. 화면을 캡처해 공유해 주세요.");
+      setStatus(t.saveFailed);
     }
-  }, [appointment]);
+  }, [appointment, t]);
 
-  const shareText = appointment
-    ? `나는 ${appointment.agency} ${appointment.department} ${appointment.specialPost ?? appointment.rank}(으)로 발령받았습니다. 당신은 어느 기관으로?`
-    : "";
-  const ogImageUrl = appointment && origin ? `${shareUrl.replace(`${origin}/`, `${origin}/og`)}` : "";
+  const shareText = appointment ? t.shareText(appointment) : "";
+  const ogImageUrl = appointment && origin ? `${shareUrl.replace(`${origin}${homePath}`, `${origin}/og`)}${lang === "en" ? "&lang=en" : ""}` : "";
 
   const openShare = useCallback(() => {
     if (!appointment) return;
@@ -369,34 +411,34 @@ export default function MinwonApp({ sharedCode, sharedDate }: { sharedCode: stri
       kakao.Share.sendDefault({
         objectType: "feed",
         content: {
-          title: `${appointment.agency} 발령 통지`,
-          description: `${appointment.department} · ${appointment.specialPost ?? appointment.rank} · 연봉 ${formatManwon(appointment.salary)}`,
+          title: t.kakaoTitle(appointment),
+          description: `${appointment.department} · ${appointment.specialPost ?? appointment.rank} · ${t.salary} ${formatMoney(appointment.salary, lang)}`,
           imageUrl: ogImageUrl,
           imageWidth: 1200,
           imageHeight: 630,
           link: { mobileWebUrl: shareUrl, webUrl: shareUrl },
         },
         buttons: [
-          { title: "통지서 보기", link: { mobileWebUrl: shareUrl, webUrl: shareUrl } },
-          { title: "나도 발령받기", link: { mobileWebUrl: origin, webUrl: origin } },
+          { title: t.kakaoView, link: { mobileWebUrl: shareUrl, webUrl: shareUrl } },
+          { title: t.kakaoTry, link: { mobileWebUrl: origin + homePath, webUrl: origin + homePath } },
         ],
       });
       track("share", { method: "kakao", content_type: "appointment", item_id: appointment.code });
-      setStatus("카카오톡 공유 창을 열었습니다.");
+      setStatus(t.kakaoOpened);
     } catch {
-      setStatus("카카오톡 공유를 불러오지 못했습니다. 링크 복사로 공유해 주세요.");
+      setStatus(t.kakaoFailed);
     }
-  }, [appointment, ogImageUrl, origin, shareUrl]);
+  }, [appointment, homePath, lang, ogImageUrl, origin, shareUrl, t]);
 
   const copyLink = useCallback(async () => {
     try {
       await navigator.clipboard.writeText(`${shareText} ${shareUrl}`);
       track("share", { method: "copy_link", content_type: "appointment" });
-      setStatus("발령 통지 주소를 클립보드에 복사했습니다.");
+      setStatus(t.copied);
     } catch {
-      setStatus("복사하지 못했습니다. 주소창의 주소를 직접 복사해 주세요.");
+      setStatus(t.copyFailed);
     }
-  }, [shareText, shareUrl]);
+  }, [shareText, shareUrl, t]);
 
   /** 휴대폰 기본 공유 창: 통지서 이미지까지 함께 넘긴다(지원하지 않으면 링크만). */
   const shareNative = useCallback(async () => {
@@ -406,17 +448,17 @@ export default function MinwonApp({ sharedCode, sharedDate }: { sharedCode: stri
       if (noticeRef.current) {
         const dataUrl = await renderNotice(noticeRef.current);
         const blob = await (await fetch(dataUrl)).blob();
-        const file = new File([blob], `NODE_발령통지_${appointment.code}.png`, { type: "image/png" });
+        const file = new File([blob], t.fileName(appointment.code), { type: "image/png" });
         if (navigator.canShare?.({ files: [file] })) files = [file];
       }
-      await navigator.share({ title: "NODE 인사발령 통지", text: shareText, url: shareUrl, ...(files ? { files } : {}) });
+      await navigator.share({ title: t.shareSubject, text: shareText, url: shareUrl, ...(files ? { files } : {}) });
       track("share", { method: "native", content_type: "appointment", item_id: appointment.code });
-      setStatus("공유를 마쳤습니다.");
+      setStatus(t.shared);
     } catch (err) {
       if (err instanceof DOMException && err.name === "AbortError") return;
-      setStatus("공유하지 못했습니다. 링크 복사로 공유해 주세요.");
+      setStatus(t.shareFailed);
     }
-  }, [appointment, shareText, shareUrl]);
+  }, [appointment, shareText, shareUrl, t]);
 
   const tierStyle = useMemo(() => {
     if (!appointment || rows === 0) return undefined;
@@ -429,13 +471,13 @@ export default function MinwonApp({ sharedCode, sharedDate }: { sharedCode: stri
   );
 
   const show = (i: number) => appointment !== null && rows >= i;
-  const blank = <span className="blank">접수 대기</span>;
+  const blank = <span className="blank">{t.blank}</span>;
 
   return (
-    <div className={`desktop${busy ? " is-busy" : ""}`}>
-      <div className="window" aria-label="NODE 웹탐색기">
+    <div className={`desktop${busy ? " is-busy" : ""}`} lang={lang}>
+      <div className="window" aria-label={t.browser}>
         <div className="titlebar">
-          <span className="titlebar-text">NODE 국가개발고용기구 - 발령 민원실 - NODE 웹탐색기</span>
+          <span className="titlebar-text">{t.windowTitle} - {t.browser}</span>
           <span className="titlebar-buttons" aria-hidden>
             <span className="tb-btn">
               <svg width="8" height="7" viewBox="0 0 8 7" shapeRendering="crispEdges">
@@ -456,43 +498,31 @@ export default function MinwonApp({ sharedCode, sharedDate }: { sharedCode: stri
         </div>
 
         <div className="menubar" aria-hidden>
-          <span>
-            <u>파</u>일(F)
-          </span>
-          <span>
-            <u>편</u>집(E)
-          </span>
-          <span>
-            <u>보</u>기(V)
-          </span>
-          <span>
-            <u>즐</u>겨찾기(A)
-          </span>
-          <span>
-            <u>도</u>구(T)
-          </span>
-          <span>
-            <u>도</u>움말(H)
-          </span>
+          {t.menus.map(([key, rest]) => (
+            <span key={key + rest}>
+              <u>{key}</u>
+              {rest}
+            </span>
+          ))}
         </div>
 
         <div className="toolbar">
           <div className="toolbar-buttons">
             <button type="button" className="tool" onClick={apply} disabled={busy || exhausted}>
               <IconNewDoc />
-              <span>발령 신청</span>
+              <span>{t.apply}</span>
             </button>
             <button type="button" className="tool" onClick={saveImage} disabled={!appointment || busy}>
               <IconFloppy />
-              <span>이미지 저장</span>
+              <span>{t.saveImage}</span>
             </button>
             <button type="button" className="tool" onClick={openShare} disabled={!appointment || busy}>
               <IconLink />
-              <span>링크 공유</span>
+              <span>{t.shareLink}</span>
             </button>
             <a className="tool" href="#odds">
               <IconOdds />
-              <span>확률 공개</span>
+              <span>{t.showOdds}</span>
             </a>
           </div>
           <Throbber busy={busy} />
@@ -500,7 +530,7 @@ export default function MinwonApp({ sharedCode, sharedDate }: { sharedCode: stri
 
         <div className="addressbar">
           <label htmlFor="address">
-            주소(<u>D</u>)
+            {t.address}(<u>D</u>)
           </label>
           <input
             id="address"
@@ -509,38 +539,35 @@ export default function MinwonApp({ sharedCode, sharedDate }: { sharedCode: stri
             value={origin ? shareUrl : "http://"}
             onFocus={(e) => e.currentTarget.select()}
           />
+          <LangSwitch lang={lang} onChange={changeLang} disabled={busy} />
         </div>
 
         <div ref={viewportRef} className="viewport" aria-busy={busy}>
           <div className="page">
-            <Banner />
+            <Banner sub={t.bannerSub} />
 
             <div className="marquee" aria-hidden>
               <div className="marquee-track">
-                <span>
-                  금일 민원실 정상 운영 중 | 발령은 무작위로 결정되며 이의신청은 받지 않습니다 | 1인 1일 {DAILY_LIMIT}회 신청 가능 | 특수보직 임용 시 별도 통보 | 본 기구 및 모든 소속 기관은 가상의 기관입니다 |&nbsp;
-                </span>
-                <span>
-                  금일 민원실 정상 운영 중 | 발령은 무작위로 결정되며 이의신청은 받지 않습니다 | 1인 1일 {DAILY_LIMIT}회 신청 가능 | 특수보직 임용 시 별도 통보 | 본 기구 및 모든 소속 기관은 가상의 기관입니다 |&nbsp;
-                </span>
+                <span>{t.marquee(DAILY_LIMIT)}&nbsp;</span>
+                <span>{t.marquee(DAILY_LIMIT)}&nbsp;</span>
               </div>
             </div>
 
             <div className="layout">
-              <nav className="sidenav" aria-label="민원실 안내">
-                <p className="sidenav-head">민원 메뉴</p>
+              <nav className="sidenav" aria-label={t.navLabel}>
+                <p className="sidenav-head">{t.navHead}</p>
                 <ul>
                   <li>
                     <IconBullet />
-                    <a href="#apply">발령 신청</a>
+                    <a href="#apply">{t.apply}</a>
                   </li>
                   <li>
                     <IconBullet />
-                    <a href="#odds">등급별 발령 확률</a>
+                    <a href="#odds">{t.navOdds}</a>
                   </li>
                   <li>
                     <IconBullet />
-                    <a href="#guide">민원 안내</a>
+                    <a href="#guide">{t.guideTitle}</a>
                   </li>
                 </ul>
               </nav>
@@ -548,64 +575,62 @@ export default function MinwonApp({ sharedCode, sharedDate }: { sharedCode: stri
               <main className="content">
                 <section id="apply" aria-labelledby="apply-title">
                   <h2 id="apply-title" className="section-title">
-                    인사발령 통지
+                    {t.applyTitle}
                   </h2>
 
                   {isShared && appointment && (
-                    <p className="shared-note">
-                      공유받은 발령 통지서를 열람하고 있습니다. 아래 단추로 본인의 발령을 신청할 수 있습니다.
-                    </p>
+                    <p className="shared-note">{t.sharedNote}</p>
                   )}
 
                   <div className="apply-row">
                     <button ref={applyButtonRef} type="button" className="big-button" onClick={apply} disabled={busy || exhausted}>
                       <IconNewDoc className="big-button-icon" />
-                      {busy ? "심사중..." : exhausted ? "금일 업무 종료" : appointment && !isShared ? "다시 신청" : "발령 신청"}
+                      {busy ? t.reviewing : exhausted ? t.closed : appointment && !isShared ? t.again : t.apply}
                     </button>
-                    <div className="stamps" aria-label={`금일 잔여 민원 ${remaining}회 / ${DAILY_LIMIT}회`}>
+                    <div className="stamps" aria-label={t.leftLabel(remaining, DAILY_LIMIT)}>
                       {Array.from({ length: DAILY_LIMIT }, (_, i) => (
                         <span key={i} className={`stamp${ready && i < remaining ? " is-left" : ""}`} aria-hidden />
                       ))}
                       <span className="stamps-label">
-                        잔여 {ready ? remaining : "-"}/{DAILY_LIMIT}
+                        {t.left} {ready ? remaining : "-"}/{DAILY_LIMIT}
                       </span>
                     </div>
                   </div>
                   {exhausted && now && (
                     <p className="closed-note" role="status">
-                      금일 민원 접수가 마감되었습니다. 민원실은 자정에 다시 열립니다. (남은 시간 <span className="num">{untilMidnight(now)}</span>)
+                      {t.closedNote} ({t.timeLeft} <span className="num">{untilMidnight(now)}</span>)
                     </p>
                   )}
                   <table ref={noticeRef} className="notice">
                     <thead>
                       <tr>
                         <th colSpan={2} className={`notice-head${tierStyle ? "" : " is-idle"}`} style={tierStyle}>
-                          <span>인사발령 통지서</span>
+                          <span>{t.notice}</span>
                           <span className="notice-tier">
-                            {appointment && rows > 0 ? appointment.tier.label : busy ? "심사중" : "접수대기"}
+                            {appointment && rows > 0 ? appointment.tier.label : busy ? t.tierBusy : t.tierIdle}
                           </span>
                         </th>
                       </tr>
                     </thead>
                     <tbody>
                       <tr ref={(el) => { rowRefs.current[0] = el; }} className={live && show(1) ? "row-in" : undefined}>
-                        <th scope="row">문서번호</th>
+                        <th scope="row">{t.docNumber}</th>
                         <td>{show(1) ? appointment!.docNumber : blank}</td>
                       </tr>
                       <tr ref={(el) => { rowRefs.current[1] = el; }} className={live && show(2) ? "row-in" : undefined}>
-                        <th scope="row">발령일자</th>
-                        <td>{show(2) ? (issuedOn ? formatDate(issuedOn) : "일자 미기재") : blank}</td>
+                        <th scope="row">{t.issuedOn}</th>
+                        <td>{show(2) ? (issuedOn ? formatDate(issuedOn, lang) : t.noDate) : blank}</td>
                       </tr>
                       <tr ref={(el) => { rowRefs.current[2] = el; }} className={live && show(3) ? "row-in" : undefined}>
-                        <th scope="row">소속기관</th>
+                        <th scope="row">{t.agency}</th>
                         <td className="cell-agency">{show(3) ? appointment!.agency : blank}</td>
                       </tr>
                       <tr ref={(el) => { rowRefs.current[3] = el; }} className={live && show(4) ? "row-in" : undefined}>
-                        <th scope="row">부서</th>
+                        <th scope="row">{t.department}</th>
                         <td>{show(4) ? appointment!.department : blank}</td>
                       </tr>
                       <tr ref={(el) => { rowRefs.current[4] = el; }} className={live && show(5) ? "row-in" : undefined}>
-                        <th scope="row">직급</th>
+                        <th scope="row">{t.rank}</th>
                         <td className="cell-strong">
                           {show(5) ? (
                             appointment!.specialPost ? (
@@ -622,17 +647,17 @@ export default function MinwonApp({ sharedCode, sharedDate }: { sharedCode: stri
                         </td>
                       </tr>
                       <tr ref={(el) => { rowRefs.current[5] = el; }} className={live && show(6) ? "row-in" : undefined}>
-                        <th scope="row">연봉</th>
-                        <td className="cell-money">{show(6) ? formatManwon(appointment!.salary) : blank}</td>
+                        <th scope="row">{t.salary}</th>
+                        <td className="cell-money">{show(6) ? formatMoney(appointment!.salary, lang) : blank}</td>
                       </tr>
                       <tr ref={(el) => { rowRefs.current[6] = el; }} className={live && show(7) ? "row-in" : undefined}>
-                        <th scope="row">수당</th>
+                        <th scope="row">{t.allowance}</th>
                         <td>
                           {show(7) ? (
                             <ul className="allowances">
                               {appointment!.allowances.map((a) => (
                                 <li key={a.name}>
-                                  {a.name} <span className="num">월 {a.monthly.toLocaleString("ko-KR")}만원</span>
+                                  {a.name} <span className="num">{t.monthly(formatMoney(a.monthly, lang))}</span>
                                 </li>
                               ))}
                             </ul>
@@ -642,10 +667,10 @@ export default function MinwonApp({ sharedCode, sharedDate }: { sharedCode: stri
                         </td>
                       </tr>
                       <tr ref={(el) => { rowRefs.current[7] = el; }} className={live && show(8) ? "row-in" : undefined}>
-                        <th scope="row">특수보직</th>
+                        <th scope="row">{t.special}</th>
                         <td>
                           {show(8) ? (
-                            appointment!.specialPost ? `임용 (확률 ${SPECIAL_POST_CHANCE}%)` : "해당 없음"
+                            appointment!.specialPost ? t.specialYes(SPECIAL_POST_CHANCE) : t.specialNo
                           ) : (
                             blank
                           )}
@@ -655,7 +680,7 @@ export default function MinwonApp({ sharedCode, sharedDate }: { sharedCode: stri
                     <tfoot>
                       <tr>
                         <td colSpan={2} className="notice-foot">
-                          <p>위 사람을 상기와 같이 발령함.</p>
+                          <p>{t.order}</p>
                           <div className="seals">
                             {appointment && (
                               <AgencySeal
@@ -667,11 +692,11 @@ export default function MinwonApp({ sharedCode, sharedDate }: { sharedCode: stri
                               />
                             )}
                             <p className="signatory">
-                              NODE 국가개발고용기구장
+                              {t.signatory}
                               <span ref={sealRef} className={`seal${stamped && appointment ? " is-stamped" : ""}${live ? " is-live" : ""}`} aria-hidden>
-                                기구
+                                {t.stamp[0]}
                                 <br />
-                                장인
+                                {t.stamp[1]}
                               </span>
                             </p>
                           </div>
@@ -683,10 +708,10 @@ export default function MinwonApp({ sharedCode, sharedDate }: { sharedCode: stri
                   {appointment && phase === "done" && (
                     <p className="share-row">
                       <button type="button" className="link-button" onClick={saveImage}>
-                        [발령 통지서 이미지로 저장]
+                        {t.saveRow}
                       </button>
                       <button type="button" className="link-button" onClick={openShare}>
-                        [친구에게 발령 소식 알리기]
+                        {t.shareRow}
                       </button>
                     </p>
                   )}
@@ -696,35 +721,35 @@ export default function MinwonApp({ sharedCode, sharedDate }: { sharedCode: stri
 
                 <section id="odds" aria-labelledby="odds-title">
                   <h2 id="odds-title" className="section-title">
-                    등급별 발령 확률 공개
+                    {t.oddsTitle}
                   </h2>
                   <table className="odds">
-                    <caption>등급 명칭과 확률은 잠정치이며, 바뀌면 이 표에 바로 반영됩니다.</caption>
+                    <caption>{t.oddsCaption}</caption>
                     <thead>
                       <tr>
-                        <th scope="col">등급</th>
-                        <th scope="col">발령 확률</th>
-                        <th scope="col">소속 기관 수</th>
+                        <th scope="col">{t.oddsTier}</th>
+                        <th scope="col">{t.oddsChance}</th>
+                        <th scope="col">{t.oddsCount}</th>
                       </tr>
                     </thead>
                     <tbody>
-                      {TIERS.map((t) => (
-                        <tr key={t.id}>
+                      {TIERS.map((tier) => (
+                        <tr key={tier.id}>
                           <th scope="row">
-                            <span className="swatch" style={{ background: t.color }} aria-hidden />
-                            {t.label}
+                            <span className="swatch" style={{ background: tier.color }} aria-hidden />
+                            {tr(tier.label, lang)}
                           </th>
-                          <td className="num">{t.weight}%</td>
-                          <td className="num">{agencyCount[t.id]}곳</td>
+                          <td className="num">{tier.weight}%</td>
+                          <td className="num">{t.count(agencyCount[tier.id])}</td>
                         </tr>
                       ))}
                       <tr>
                         <th scope="row">
                           <span className="swatch swatch-special" aria-hidden />
-                          특수보직
+                          {t.special}
                         </th>
                         <td className="num">{SPECIAL_POST_CHANCE}%</td>
-                        <td>등급과 별도 추첨</td>
+                        <td>{t.oddsSpecial}</td>
                       </tr>
                     </tbody>
                   </table>
@@ -734,20 +759,19 @@ export default function MinwonApp({ sharedCode, sharedDate }: { sharedCode: stri
 
                 <section id="guide" aria-labelledby="guide-title">
                   <h2 id="guide-title" className="section-title">
-                    민원 안내
+                    {t.guideTitle}
                   </h2>
                   <ol className="guide">
-                    <li>발령 신청은 1인 1일 {DAILY_LIMIT}회까지 가능하며, 매일 자정에 초기화됩니다.</li>
-                    <li>소속 기관, 부서, 직급, 연봉은 전부 무작위로 결정되며 이의신청은 접수하지 않습니다.</li>
-                    <li>특수보직은 등급과 관계없이 {SPECIAL_POST_CHANCE}% 확률로 임용되며, 임용 시 별도 통보됩니다.</li>
-                    <li>NODE 및 모든 소속 기관은 실존하지 않는 가상의 기관이며, 실제 정부기관과 관계가 없습니다.</li>
+                    {t.guide(DAILY_LIMIT, SPECIAL_POST_CHANCE).map((line) => (
+                      <li key={line}>{line}</li>
+                    ))}
                   </ol>
                 </section>
 
                 <footer className="footer">
-                  <p>Copyright ⓒ 2026 NODE 국가개발고용기구. All rights reserved.</p>
-                  <p>본 홈페이지는 800×600 해상도, NODE 웹탐색기 4.0 이상에 최적화되어 있습니다.</p>
-                  <MakerBadge />
+                  <p>{t.copyright}</p>
+                  <p>{t.bestViewed}</p>
+                  <MakerBadge label={t.madeBy} />
                 </footer>
               </main>
             </div>
@@ -766,9 +790,9 @@ export default function MinwonApp({ sharedCode, sharedDate }: { sharedCode: stri
             </span>
           </span>
           <span className="status-cell">
-            민원 {ready ? remaining : "-"}/{DAILY_LIMIT}
+            {t.quota} {ready ? remaining : "-"}/{DAILY_LIMIT}
           </span>
-          <span className="status-cell status-zone">인터넷</span>
+          <span className="status-cell status-zone">{t.internet}</span>
         </div>
       </div>
 
@@ -776,17 +800,28 @@ export default function MinwonApp({ sharedCode, sharedDate }: { sharedCode: stri
         <div className="popup" role="alertdialog" aria-modal="false" aria-labelledby="popup-title" aria-describedby="popup-body">
           <div className="titlebar">
             <span id="popup-title" className="titlebar-text">
-              NODE 알림
+              {t.alertTitle}
             </span>
           </div>
           <div className="popup-body">
             <IconInfo />
             <p id="popup-body">
-              축하합니다!
-              <br />
-              귀하는 <strong>{appointment.agency}</strong>의
-              <br />
-              특수보직 <strong className="special">{appointment.specialPost}</strong>에 임용되었습니다.
+              {lang === "en" ? (
+                <>
+                  Congratulations!
+                  <br />
+                  The <strong>{appointment.agency}</strong> has given you a special post:{" "}
+                  <strong className="special">{appointment.specialPost}</strong>
+                </>
+              ) : (
+                <>
+                  축하합니다!
+                  <br />
+                  귀하는 <strong>{appointment.agency}</strong>의
+                  <br />
+                  특수보직 <strong className="special">{appointment.specialPost}</strong>에 임용되었습니다.
+                </>
+              )}
             </p>
           </div>
           <div className="popup-actions">
@@ -799,7 +834,7 @@ export default function MinwonApp({ sharedCode, sharedDate }: { sharedCode: stri
                 applyButtonRef.current?.focus();
               }}
             >
-              확인
+              {t.ok}
             </button>
           </div>
         </div>
@@ -809,9 +844,9 @@ export default function MinwonApp({ sharedCode, sharedDate }: { sharedCode: stri
         <div className="popup save-popup" role="dialog" aria-modal="false" aria-labelledby="save-title">
           <div className="titlebar">
             <span id="save-title" className="titlebar-text">
-              발령 통지서 저장
+              {t.saveTitle}
             </span>
-            <button type="button" className="tb-btn tb-close" onClick={() => setSavedImage(null)} aria-label="닫기">
+            <button type="button" className="tb-btn tb-close" onClick={() => setSavedImage(null)} aria-label={t.close}>
               <svg width="8" height="7" viewBox="0 0 8 7" shapeRendering="crispEdges" aria-hidden>
                 <path fill="#000" d="M0 0h2v1h1v1h2V1h1V0h2v1H7v1H6v1H5v1h1v1h1v1h1v1H6V6H5V5H3v1H2v1H0V6h1V5h1V4h1V3H2V2H1V1H0z" />
               </svg>
@@ -819,39 +854,44 @@ export default function MinwonApp({ sharedCode, sharedDate }: { sharedCode: stri
           </div>
           <div className="share-body">
             <p className="share-lead">
-              아래 이미지를 <strong>길게 눌러</strong> &lsquo;사진에 저장&rsquo; 또는 &lsquo;이미지 저장&rsquo;을 고르세요.
+              {lang === "en" ? (
+                <>
+                  <strong>Press and hold</strong> the image below, then choose to save it to your photos.
+                </>
+              ) : (
+                <>
+                  아래 이미지를 <strong>길게 눌러</strong> &lsquo;사진에 저장&rsquo; 또는 &lsquo;이미지 저장&rsquo;을 고르세요.
+                </>
+              )}
             </p>
             {/* eslint-disable-next-line @next/next/no-img-element -- 방금 그린 데이터 주소라 next/image가 필요 없다 */}
-            <img className="save-image" src={savedImage} alt={`${appointment.agency} 발령 통지서`} />
+            <img className="save-image" src={savedImage} alt={t.noticeAlt(appointment.agency)} />
             {savedFile && (
               <button
                 type="button"
                 className="big-button small share-btn save-share"
                 onClick={() => navigator.share({ files: [savedFile] }).catch(() => {})}
               >
-                <span>공유 메뉴에서 &lsquo;이미지 저장&rsquo;</span>
+                <span>{t.saveFromMenu}</span>
                 <MarkShare className="share-mark" />
               </button>
             )}
             {inApp.blocked && (
               <div className="save-help">
-                <p>
-                  길게 눌러도 아무것도 안 뜨면 이 앱이 저장을 막아 둔 것입니다.{" "}
-                  {inApp.android ? "아래 단추로 크롬에서 열어 저장하거나," : "오른쪽 위 ⋯ 메뉴에서 '외부 브라우저로 열기'를 누르거나,"} 이 화면을 캡처해 주세요.
-                </p>
+                <p>{inApp.android ? t.blockedAndroid : t.blockedIos}</p>
                 {inApp.android && (
                   <a
                     className="big-button small save-share"
                     href={`intent://${shareUrl.replace(/^https?:\/\//, "")}#Intent;scheme=https;package=com.android.chrome;end`}
                   >
-                    크롬으로 열기
+                    {t.openChrome}
                   </a>
                 )}
               </div>
             )}
             <div className="popup-actions">
               <button type="button" className="big-button small" onClick={() => setSavedImage(null)}>
-                닫기
+                {t.close}
               </button>
             </div>
           </div>
@@ -862,9 +902,9 @@ export default function MinwonApp({ sharedCode, sharedDate }: { sharedCode: stri
         <div className="popup share-popup" role="dialog" aria-modal="false" aria-labelledby="share-title">
           <div className="titlebar">
             <span id="share-title" className="titlebar-text">
-              발령 소식 알리기
+              {t.shareTitle}
             </span>
-            <button type="button" className="tb-btn tb-close" onClick={closeShare} aria-label="닫기">
+            <button type="button" className="tb-btn tb-close" onClick={closeShare} aria-label={t.close}>
               <svg width="8" height="7" viewBox="0 0 8 7" shapeRendering="crispEdges" aria-hidden>
                 <path fill="#000" d="M0 0h2v1h1v1h2V1h1V0h2v1H7v1H6v1H5v1h1v1h1v1h1v1H6V6H5V5H3v1H2v1H0V6h1V5h1V4h1V3H2V2H1V1H0z" />
               </svg>
@@ -872,12 +912,20 @@ export default function MinwonApp({ sharedCode, sharedDate }: { sharedCode: stri
           </div>
           <div className="share-body">
             <p className="share-lead">
-              <strong>{appointment.agency}</strong> 발령 통지서를 어디로 보낼까요?
+              {lang === "en" ? (
+                <>
+                  Where should we send your <strong>{appointment.agency}</strong> notice?
+                </>
+              ) : (
+                <>
+                  <strong>{appointment.agency}</strong> 발령 통지서를 어디로 보낼까요?
+                </>
+              )}
             </p>
             <div className="share-grid">
               {KAKAO_KEY && (
                 <button ref={shareFirstRef} type="button" className="big-button small share-btn" onClick={shareKakao}>
-                  <span>카카오톡</span>
+                  <span>{t.kakao}</span>
                   <MarkKakao className="share-mark" />
                 </button>
               )}
@@ -887,7 +935,7 @@ export default function MinwonApp({ sharedCode, sharedDate }: { sharedCode: stri
                 className="big-button small share-btn"
                 onClick={() => openWindow("x", `https://twitter.com/intent/tweet?text=${enc(shareText)}&url=${enc(shareUrl)}`)}
               >
-                <span>X (트위터)</span>
+                <span>{t.x}</span>
                 <MarkX className="share-mark" />
               </button>
               <button
@@ -895,7 +943,7 @@ export default function MinwonApp({ sharedCode, sharedDate }: { sharedCode: stri
                 className="big-button small share-btn"
                 onClick={() => openWindow("facebook", `https://www.facebook.com/sharer/sharer.php?u=${enc(shareUrl)}`)}
               >
-                <span>페이스북</span>
+                <span>{t.facebook}</span>
                 <MarkFacebook className="share-mark" />
               </button>
               <button
@@ -903,25 +951,25 @@ export default function MinwonApp({ sharedCode, sharedDate }: { sharedCode: stri
                 className="big-button small share-btn"
                 onClick={() => openWindow("band", `https://band.us/plugin/share?body=${enc(`${shareText}\n${shareUrl}`)}&route=${enc(origin)}`)}
               >
-                <span>네이버 밴드</span>
+                <span>{t.band}</span>
                 <MarkBand className="share-mark" />
               </button>
               <button type="button" className="big-button small share-btn" onClick={copyLink}>
-                <span>링크 복사 (인스타)</span>
+                <span>{t.copyLink}</span>
                 <IconLink className="share-mark" />
               </button>
               <button type="button" className="big-button small share-btn" onClick={saveImage}>
-                <span>이미지 저장</span>
+                <span>{t.saveImage}</span>
                 <IconFloppy className="share-mark" />
               </button>
               {canNativeShare && (
                 <button type="button" className="big-button small share-btn share-wide" onClick={shareNative}>
-                  <span>다른 앱으로 보내기 (이미지 포함)</span>
+                  <span>{t.otherApps}</span>
                   <MarkShare className="share-mark" />
                 </button>
               )}
             </div>
-            <p className="share-note">인스타그램은 &lsquo;이미지 저장&rsquo; 후 스토리·게시물로 올려 주세요.</p>
+            <p className="share-note">{t.shareNote}</p>
           </div>
         </div>
       )}

@@ -4,6 +4,7 @@ import { Do_Hyeon } from "next/font/google";
 import Script from "next/script";
 import "./globals.css";
 import { GA_ID } from "@/lib/analytics";
+import { TEXT } from "@/lib/i18n";
 import { SITE_URL as siteUrl } from "@/lib/site-url";
 
 const galmuri11 = localFont({
@@ -32,13 +33,12 @@ const seal = Do_Hyeon({
 
 export const metadata: Metadata = {
   metadataBase: new URL(siteUrl),
-  title: "NODE 국가개발고용기구 · National Organization for Development & Employment",
-  description:
-    "은하간 실종천체 수색본부부터 인공지능 정서상담재단까지. 미래에 생길지도 모를 국가기관의 부서·직급·연봉을 무작위로 발령받아 보세요. 하루 5회 신청 가능.",
+  title: TEXT.ko.siteTitle,
+  description: TEXT.ko.siteDescription,
   keywords: ["NODE", "국가개발고용기구", "기관 이름 생성기", "미래 국가기관", "인사발령", "직업 뽑기", "연봉 뽑기"],
   openGraph: {
-    title: "NODE 국가개발고용기구",
-    description: "국가 고용 발전과 인재 개발을 총괄하는 NODE 국가개발고용기구. 오늘 당신은 어느 기관으로 발령될까요?",
+    title: TEXT.ko.siteName,
+    description: TEXT.ko.ogDescription,
     locale: "ko_KR",
     type: "website",
     images: [{ url: "/og", width: 1200, height: 630 }],

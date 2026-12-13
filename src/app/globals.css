@@ -263,6 +263,39 @@ u {
   color: var(--ink);
 }
 
+/* 언어 단추: 고른 쪽이 눌려 있다 */
+
+.lang {
+  display: flex;
+  flex: none;
+}
+
+.lang-btn {
+  height: 22px;
+  padding: 0 8px;
+  border: 0;
+  background: var(--chrome);
+  box-shadow: var(--bevel-out);
+  font: inherit;
+  color: var(--ink);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.lang-btn.is-on {
+  background: #ffffff;
+  box-shadow: var(--bevel-in);
+  font-weight: 700;
+}
+
+.lang-btn:disabled {
+  cursor: default;
+}
+
+.lang-short {
+  display: none;
+}
+
 .viewport {
   flex: 1;
   min-height: 0;
@@ -607,6 +640,11 @@ hr {
   font-size: 38px;
   line-height: 1.2;
   color: var(--navy);
+}
+
+/* 영어 이름은 한글보다 길어 조금 줄인다 */
+[lang="en"] .cell-agency {
+  font-size: 30px;
 }
 
 .cell-agency .blank {
@@ -1177,8 +1215,32 @@ hr {
     font-size: 12px;
   }
 
-  .cell-agency {
+  .cell-agency,
+  [lang="en"] .cell-agency {
     font-size: 24px;
+  }
+
+  [lang="en"] .cell-strong,
+  [lang="en"] .cell-money {
+    font-size: 24px;
+    line-height: 1.2;
+  }
+
+  .lang-btn {
+    height: 32px;
+    min-width: 36px;
+  }
+
+  .addressbar .field {
+    height: 32px;
+  }
+
+  .lang-full {
+    display: none;
+  }
+
+  .lang-short {
+    display: inline;
   }
 
   .layout {

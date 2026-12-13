@@ -51,8 +51,8 @@ export default function AgencySeal({
   const nameId = `seal-name-${icon}`;
   // 이름: 아래에서 시작해 시계 방향 한 바퀴, 50% 지점이 꼭대기.
   const namePath = `M${C} ${C + NAME_R}A${NAME_R} ${NAME_R} 0 1 1 ${C} ${C - NAME_R}A${NAME_R} ${NAME_R} 0 1 1 ${C} ${C + NAME_R}`;
-  // 긴 이름은 늘리지 않고 글자 크기를 줄여 정해진 둘레 안에 넣는다(한글 약 0.92em, 띄어쓰기 약 0.3em).
-  const nameUnits = [...name].reduce((sum, ch) => sum + (ch === " " ? 0.3 : 0.92), 0);
+  // 긴 이름은 늘리지 않고 글자 크기를 줄여 정해진 둘레 안에 넣는다(한글 약 0.92em, 영문 약 0.5em, 띄어쓰기 약 0.3em).
+  const nameUnits = [...name].reduce((sum, ch) => sum + (ch === " " ? 0.3 : ch < "\u0250" ? 0.5 : 0.92), 0);
   const nameSize = Math.min(NAME_SIZE, Math.floor((NAME_MAX / nameUnits) * 2) / 2);
   const enId = `seal-en-${icon}`;
   // 영어 문구: 꼭대기에서 시작해 반시계 방향 한 바퀴, 50% 지점이 바닥(글자가 똑바로 선다).
