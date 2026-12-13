@@ -28,6 +28,10 @@
   --font-page-stack: var(--font-page), "Gulim", "굴림", sans-serif;
   /* 굵은 한글 제목: 픽셀 굵은체는 "통"과 "동"이 같은 모양이 되어 도현을 쓴다 */
   --font-heading-stack: var(--font-seal), "Gulim", "굴림", sans-serif;
+  --heading-weight: 400;
+  --heading-size: 28px;
+  --agency-size: 38px;
+  --page-size: 15px;
 
   --bevel-out: inset -1px -1px var(--chrome-dark), inset 1px 1px var(--chrome-light), inset -2px -2px var(--chrome-shadow),
     inset 2px 2px var(--chrome-mid);
@@ -97,6 +101,24 @@ u {
   padding: 16px;
   display: flex;
   justify-content: center;
+}
+
+/* 영어 화면은 제목까지 모두 픽셀 글꼴. 갈무리11은 12px의 배수라야 점이 고르게 찍힌다. */
+.desktop[lang="en"] {
+  --font-page-stack: var(--font-terminal), var(--font-chrome), monospace;
+  --font-heading-stack: var(--font-chrome), sans-serif;
+  --heading-weight: 700;
+  --heading-size: 24px;
+  --agency-size: 36px;
+  --page-size: 20px;
+}
+
+.desktop[lang="en"] .page {
+  line-height: 1.3;
+}
+
+.desktop[lang="en"] .odds thead th {
+  white-space: nowrap;
 }
 
 .window {
@@ -381,7 +403,7 @@ u {
   max-width: 900px;
   margin: 0 auto;
   font-family: var(--font-page-stack);
-  font-size: 15px;
+  font-size: var(--page-size);
   line-height: 1.6;
 }
 
@@ -476,7 +498,7 @@ u {
   background: var(--paper-alt);
   border-right: 2px solid var(--navy);
   padding: 12px 10px;
-  font-size: 15px;
+  font-size: var(--page-size);
 }
 
 .sidenav-head {
@@ -526,8 +548,8 @@ a:hover {
 .section-title {
   margin: 4px 0 12px;
   font-family: var(--font-heading-stack);
-  font-weight: 400;
-  font-size: 28px;
+  font-weight: var(--heading-weight);
+  font-size: var(--heading-size);
   line-height: 1.2;
   color: var(--navy);
 }
@@ -585,8 +607,8 @@ hr {
 
 .notice-head {
   font-family: var(--font-heading-stack);
-  font-weight: 400;
-  font-size: 28px;
+  font-weight: var(--heading-weight);
+  font-size: var(--heading-size);
   padding: 10px 12px !important;
 }
 
@@ -631,49 +653,45 @@ hr {
 
 .blank {
   color: var(--muted);
+  font-weight: 400;
   letter-spacing: 0.05em;
 }
 
 .cell-agency {
   font-family: var(--font-heading-stack);
-  font-weight: 400;
-  font-size: 38px;
+  font-weight: var(--heading-weight);
+  font-size: var(--agency-size);
   line-height: 1.2;
   color: var(--navy);
 }
 
-/* 영어 이름은 한글보다 길어 조금 줄인다 */
-[lang="en"] .cell-agency {
-  font-size: 30px;
-}
-
 .cell-agency .blank {
   font-family: var(--font-page-stack);
-  font-size: 15px;
+  font-size: var(--page-size);
 }
 
 .cell-strong {
   font-family: var(--font-heading-stack);
-  font-weight: 400;
-  font-size: 28px;
+  font-weight: var(--heading-weight);
+  font-size: var(--heading-size);
 }
 
 .cell-strong .blank {
   font-family: var(--font-page-stack);
-  font-size: 15px;
+  font-size: var(--page-size);
 }
 
 .cell-money {
   font-family: var(--font-heading-stack);
-  font-weight: 400;
-  font-size: 28px;
+  font-weight: var(--heading-weight);
+  font-size: var(--heading-size);
   color: var(--red);
   font-variant-numeric: tabular-nums;
 }
 
 .cell-money .blank {
   font-family: var(--font-page-stack);
-  font-size: 15px;
+  font-size: var(--page-size);
 }
 
 .struck {
@@ -681,7 +699,8 @@ hr {
   text-decoration: line-through;
   color: var(--muted);
   font-family: var(--font-page-stack);
-  font-size: 15px;
+  font-weight: 400;
+  font-size: var(--page-size);
 }
 
 .allowances {
@@ -728,6 +747,8 @@ hr {
   justify-content: flex-end;
   gap: 18px;
   margin-top: 8px;
+  /* 저장 이미지는 HTML 요소가 쓰는 글꼴만 담아서, 관인 둘레 글꼴을 여기에 적어 둔다. */
+  font-family: var(--font-seal);
 }
 
 .agency-seal {
@@ -754,7 +775,8 @@ hr {
   align-items: center;
   gap: 12px;
   margin-top: 8px !important;
-  font-size: 15px;
+  font-family: var(--font-page-stack);
+  font-size: var(--page-size);
 }
 
 .seal {
@@ -809,8 +831,8 @@ hr {
   background: var(--chrome);
   box-shadow: var(--bevel-out);
   font-family: var(--font-heading-stack);
-  font-weight: 400;
-  font-size: 28px;
+  font-weight: var(--heading-weight);
+  font-size: var(--heading-size);
   line-height: 1;
   color: var(--ink);
   cursor: pointer;
@@ -902,7 +924,7 @@ hr {
   text-decoration: underline;
   text-underline-offset: 3px;
   font-family: var(--font-page-stack);
-  font-size: 15px;
+  font-size: var(--page-size);
   cursor: pointer;
 }
 
@@ -1215,15 +1237,8 @@ hr {
     font-size: 12px;
   }
 
-  .cell-agency,
-  [lang="en"] .cell-agency {
+  .cell-agency {
     font-size: 24px;
-  }
-
-  [lang="en"] .cell-strong,
-  [lang="en"] .cell-money {
-    font-size: 24px;
-    line-height: 1.2;
   }
 
   .lang-btn {

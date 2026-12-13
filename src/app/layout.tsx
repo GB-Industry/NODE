@@ -1,6 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import localFont from "next/font/local";
-import { Do_Hyeon } from "next/font/google";
+import { Do_Hyeon, VT323 } from "next/font/google";
 import Script from "next/script";
 import "./globals.css";
 import { GA_ID } from "@/lib/analytics";
@@ -28,6 +28,15 @@ const seal = Do_Hyeon({
   subsets: ["latin"],
   preload: false,
   variable: "--font-seal",
+  display: "swap",
+});
+
+// 영어 본문: 옛 단말기 화면 글꼴
+const terminal = VT323({
+  weight: "400",
+  subsets: ["latin", "latin-ext"],
+  preload: false,
+  variable: "--font-terminal",
   display: "swap",
 });
 
@@ -69,7 +78,7 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <html lang="ko" className={`${galmuri11.variable} ${galmuri14.variable} ${seal.variable}`}>
+    <html lang="ko" className={`${galmuri11.variable} ${galmuri14.variable} ${seal.variable} ${terminal.variable}`}>
       <body>
         <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }} />
         {GA_ID && (
