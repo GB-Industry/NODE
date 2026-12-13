@@ -950,6 +950,35 @@ hr {
   margin: 2px 0;
 }
 
+/* 제작사 배지: 옛 홈페이지 하단의 단추형 배너 */
+
+.footer .maker {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin: 12px 0 4px;
+}
+
+.maker-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 12px 5px 9px;
+  background: #ffffff;
+  box-shadow: var(--bevel-out);
+  color: #000000;
+}
+
+.maker-mark {
+  flex: none;
+}
+
+.maker-name {
+  font-weight: 700;
+  white-space: nowrap;
+}
+
 /* 특수보직 통보 팝업 */
 
 .popup {

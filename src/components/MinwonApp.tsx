@@ -7,6 +7,7 @@ import { appointmentFromCode, formatManwon, newCode, type Appointment } from "@/
 import { AGENCIES, DAILY_LIMIT, SPECIAL_POST_CHANCE, TIERS } from "@/lib/node-data";
 import AgencySeal from "./AgencySeal";
 import { Banner } from "./Banner";
+import MakerBadge from "./MakerBadge";
 import {
   IconBullet,
   IconFloppy,
@@ -746,6 +747,7 @@ export default function MinwonApp({ sharedCode, sharedDate }: { sharedCode: stri
                 <footer className="footer">
                   <p>Copyright ⓒ 2026 NODE 국가개발고용기구. All rights reserved.</p>
                   <p>본 홈페이지는 800×600 해상도, NODE 웹탐색기 4.0 이상에 최적화되어 있습니다.</p>
+                  <MakerBadge />
                 </footer>
               </main>
             </div>
