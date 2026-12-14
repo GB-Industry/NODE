@@ -9,6 +9,15 @@ export function isLang(v: unknown): v is Lang {
   return v === "ko" || v === "en";
 }
 
+/**
+ * 기기가 보낸 Accept-Language로 첫 화면 언어를 고른다. 목록 어디든 한국어가 있으면 한국어,
+ * 없으면 영어. 값을 보내지 않는 검색 로봇에게는 기본인 한국어를 보여 준다.
+ */
+export function langFromHeader(header: string | null): Lang {
+  const tags = (header ?? "").split(",").map((x) => x.split(";")[0].trim().toLowerCase()).filter((x) => x && x !== "*");
+  return tags.length === 0 || tags.some((x) => x === "ko" || x.startsWith("ko-")) ? "ko" : "en";
+}
+
 /** node-data.ts의 문구를 고른 언어로. 번역이 없으면 한국어 그대로. */
 export function tr(text: string, lang: Lang) {
   return lang === "en" ? (DATA_EN[text] ?? text) : text;

@@ -213,18 +213,19 @@ export default function MinwonApp({
     return () => window.clearInterval(id);
   }, [sharedCode]);
 
-  // 영어 주소(/en)로 들어온 게 아니면 지난번에 고른 언어로 연다.
+  // 영어 주소(/en)로 들어온 게 아니면 지난번에 고른 언어로, 고른 적이 없으면 기기 언어(initialLang)로 연다.
   useEffect(() => {
     if (window.location.pathname === "/en") return;
+    let first = initialLang;
     try {
       const saved = localStorage.getItem(LANG_KEY);
-      if (!isLang(saved)) return;
-      setLang(saved);
-      setStatus(TEXT[saved].done);
+      if (isLang(saved)) first = saved;
     } catch {
-      // 저장소를 쓸 수 없으면 기본 언어로 둔다.
+      // 저장소를 쓸 수 없으면 기기 언어로 둔다.
     }
-  }, []);
+    setLang(first);
+    setStatus(TEXT[first].done);
+  }, [initialLang]);
 
   useEffect(() => {
     document.documentElement.lang = lang;
